@@ -54,6 +54,7 @@ night-typed sections).
 | File / Folder | Purpose |
 |---|---|
 | `README.md` | This file — context, content & visual fundamentals, iconography |
+| `.env.example` | Every environment variable the app reads, with placeholders |
 | `project/README.md` | Full design system spec (tokens, voice, components) |
 | `project/SKILL.md` | Agent skill manifest (cross-compatible with Claude Code skills) |
 | `project/colors_and_type.css` | Tokens — colors, type ramp, spacing, motion, semantic element styles |
@@ -98,6 +99,46 @@ authorization, credential.*
 
 **No emoji. Ever.** Glyphs used as ornaments are unicode geometry: `→ · ↓ ↑ ✕`
 and the diamond (`◆` rendered as a 4×4 rotated square).
+
+---
+
+## Environment variables
+
+Every variable the app reads is listed in **[`.env.example`](.env.example)** with
+placeholder values and inline notes. Copy it to get a local environment:
+
+```bash
+cp .env.example .env.local
+```
+
+In production these live **only** in Vercel → Settings → Environment Variables.
+They are not declared anywhere else in the repo — not in `vercel.json`, not in
+`next.config.ts` — so `.env.example` is the single source of truth for *which*
+names must exist.
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `INVITE_SECRET` | yes | HMAC-SHA256 key signing invite tokens (`src/lib/invite-token.ts`) |
+| `DATABASE_URL` *or* `POSTGRES_URL` | yes | Neon Postgres connection; backs the `invite_codes` table |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | yes | Clerk client key, read by the SDK |
+| `CLERK_SECRET_KEY` | yes | Clerk server key, read by the SDK |
+| `ALLOWED_EMAILS` | yes | Comma-separated email allowlist enforced in `src/middleware.ts` |
+| `NEXT_PUBLIC_APP_URL` | no | Base URL for invite links; falls back to `https://zungufestival.com` |
+| `RESEND_API_KEY` | yes | Transactional email for `/api/partner-interest` |
+
+Two things that have already cost time here:
+
+- **After adding a variable in Vercel, redeploy.** Env vars are bound at
+  build/runtime; an already-running deployment will not pick up a new value.
+  A missing `INVITE_SECRET` surfaces as an invite tool returning
+  `INVITE_SECRET env var is not set`.
+- **Never rotate `INVITE_SECRET` once it is set.** Invite tokens are HMAC'd
+  against it, so a new value silently invalidates every link ever issued.
+  While it is unset, `verify()` returns `null` instead of throwing — existing
+  links read as invalid rather than erroring, and recover once it is restored.
+
+The Clerk keys are absent from a `grep` for `process.env` because the Clerk SDK
+reads them itself (`ClerkProvider`, `clerkMiddleware`). They are still required.
 
 ---
 
